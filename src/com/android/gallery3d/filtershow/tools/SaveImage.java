@@ -25,6 +25,7 @@ import java.io.OutputStream;
 import java.sql.Date;
 import java.text.SimpleDateFormat;
 import java.util.TimeZone;
+import java.util.Locale;
 
 import android.content.ContentResolver;
 import android.content.ContentValues;
@@ -42,6 +43,8 @@ import android.net.Uri;
 import android.os.Environment;
 import android.os.Process;
 import android.os.UserHandle;
+import android.os.storage.StorageManager;
+import android.os.storage.StorageVolume;
 import android.provider.MediaStore;
 import android.provider.MediaStore.Images;
 import android.provider.MediaStore.Images.ImageColumns;
@@ -432,8 +435,19 @@ public class SaveImage {
                 if (putExifData(mDestinationFile, exif, previewBmp, quality)) {
                     putPanoramaXMPData(mDestinationFile, xmp);
                     ContentValues values = getContentValues(mContext, mSelectedImageUri, mDestinationFile, time);
-                    Object result = mContext.getContentResolver().insert(
-                            Images.Media.EXTERNAL_CONTENT_URI, values);
+                    // Write to the correct MediaStore volume (supports SD card paths)
+                    StorageManager sm = (StorageManager) mContext.getSystemService(Context.STORAGE_SERVICE);
+                    StorageVolume vol = sm.getStorageVolume(mDestinationFile);
+                    String volumeName;
+                    if (vol != null && vol.isPrimary()) {
+                        volumeName = MediaStore.VOLUME_EXTERNAL_PRIMARY;
+                    } else if (vol != null && vol.getUuid() != null) {
+                        volumeName = vol.getUuid().toLowerCase(Locale.ROOT);
+                    } else {
+                        volumeName = MediaStore.VOLUME_EXTERNAL;
+                    }
+                    Uri volumeUri = MediaStore.Images.Media.getContentUri(volumeName);
+                    Object result = mContext.getContentResolver().insert(volumeUri, values);
                     Log.d(GalleryActivity.QSST, "image exported successfully");
                 }
             } else {
@@ -534,8 +548,19 @@ public class SaveImage {
                     } else {
 
                         ContentValues values = getContentValues(mContext, mSelectedImageUri, mDestinationFile, time);
-                        Object result = mContext.getContentResolver().insert(
-                                Images.Media.EXTERNAL_CONTENT_URI, values);
+                        // Write to the correct MediaStore volume (supports SD card paths)
+                        StorageManager sm = (StorageManager) mContext.getSystemService(Context.STORAGE_SERVICE);
+                        StorageVolume vol = sm.getStorageVolume(mDestinationFile);
+                        String volumeName;
+                        if (vol != null && vol.isPrimary()) {
+                            volumeName = MediaStore.VOLUME_EXTERNAL_PRIMARY;
+                        } else if (vol != null && vol.getUuid() != null) {
+                            volumeName = vol.getUuid().toLowerCase(Locale.ROOT);
+                        } else {
+                            volumeName = MediaStore.VOLUME_EXTERNAL;
+                        }
+                        Uri volumeUri = MediaStore.Images.Media.getContentUri(volumeName);
+                        Object result = mContext.getContentResolver().insert(volumeUri, values);
                     }
                 }
                 updateProgress();
@@ -796,8 +821,19 @@ public class SaveImage {
         boolean fileUri = isFileUri(sourceUri);
 
         if (fileUri || oldSelectedFile == null || !deleteOriginal) {
-            result = context.getContentResolver().insert(
-                    Images.Media.EXTERNAL_CONTENT_URI, values);
+            // Write to the correct MediaStore volume (supports SD card paths)
+            StorageManager sm = (StorageManager) context.getSystemService(Context.STORAGE_SERVICE);
+            StorageVolume vol = sm.getStorageVolume(file);
+            String volumeName;
+            if (vol != null && vol.isPrimary()) {
+                volumeName = MediaStore.VOLUME_EXTERNAL_PRIMARY;
+            } else if (vol != null && vol.getUuid() != null) {
+                volumeName = vol.getUuid().toLowerCase(Locale.ROOT);
+            } else {
+                volumeName = MediaStore.VOLUME_EXTERNAL;
+            }
+            Uri volumeUri = MediaStore.Images.Media.getContentUri(volumeName);
+            result = context.getContentResolver().insert(volumeUri, values);
         } else {
             context.getContentResolver().update(sourceUri, values, null, null);
             if (oldSelectedFile.exists()) {
